@@ -16,7 +16,8 @@
 * Não é permitido criar matrícula para aluno ou plano inexistente
 * Um aluno só pode ter **uma matrícula em andamento** (qualquer status, exceto `CANCELADA`)
 * A matrícula nasce em `AGUARDANDO_PRIMEIRO_PAGAMENTO`, sem acesso, com um Pix gerado
-* O aluno **deve** escolher o dia de vencimento (1, 5, 10, 15, 20 ou 25) após o primeiro pagamento aprovado
+* O aluno **deve** escolher o dia de vencimento (1, 5, 10, 15, 20 ou 25) na contratação, e ele é fixo
+* O primeiro vencimento é calculado quando o primeiro Pix é confirmado: data do pagamento + duração do plano (1, 3 ou 12 meses), ajustada para a próxima ocorrência do dia escolhido. O período pago nunca é encurtado (ex.: pagando em 30/11 num plano mensal com dia 10, o primeiro vencimento é 10/01)
 
 ### Cobrança recorrente
 

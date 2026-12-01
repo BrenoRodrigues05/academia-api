@@ -80,8 +80,8 @@ Responsável pela autenticação e controle de acesso do sistema.
 | planoAgendado | Plano | Relacionamento N:1 opcional (`plano_agendado_id`). Troca que passa a valer no próximo vencimento |
 | status | MatriculaStatusEnum | Estado no ciclo de cobrança (ver tabela abaixo) |
 | ativa | Boolean | **Derivado de `status`**: `true` apenas nos status com acesso |
-| diaVencimento | Integer | Dia escolhido pelo aluno, de 1 a 25 (`dia_vencimento`) |
-| dataVencimento | LocalDate | Próximo vencimento (`data_vencimento`) |
+| diaVencimento | Integer | Dia escolhido pelo aluno na contratação, de 1 a 25 (`dia_vencimento`). Fixo |
+| dataVencimento | LocalDate | Próximo vencimento (`data_vencimento`). Definido no primeiro pagamento e avançado a cada ciclo pago |
 | dataBloqueio | LocalDate | Data em que entrou em `RESTRICAO_FALTA_PAGAMENTO` (`data_bloqueio`) |
 | pagamentos | List&lt;Pagamento&gt; | Relacionamento OneToMany (Mapeado por `matricula`) |
 | *Herda de BaseEntity* | - | Campos de auditoria |

@@ -50,15 +50,13 @@ A aplicação conta com um fluxo completo e automatizado de processamento de pag
 
 ### 🔄 Fluxo de Pagamento e Ativação
 
-1- Cliente solicita matrícula ➔ API gera cobrança Pix no Mercado Pago (Pagamento: `PENDENTE`, Matrícula: `AGUARDANDO_PRIMEIRO_PAGAMENTO`, sem acesso)
+1- Cliente solicita matrícula, já escolhendo o dia de vencimento mensal ➔ API gera cobrança Pix no Mercado Pago (Pagamento: `PENDENTE`, Matrícula: `AGUARDANDO_PRIMEIRO_PAGAMENTO`, sem acesso)
 
 2- Cliente efetua o pagamento no app do banco
 
 3- Mercado Pago notifica a API ➔ `POST /api/webhooks/mercadopago` (notificação assíncrona)
 
-4- API valida o pagamento na gateway ➔ altera Pagamento para `PAGO` e a Matrícula para `ATIVA_PAGO`
-
-5- Aluno escolhe o dia de vencimento (obrigatório) ➔ a partir daí o ciclo mensal passa a ser cobrado automaticamente
+4- API valida o pagamento na gateway ➔ altera Pagamento para `PAGO`, a Matrícula para `ATIVA_PAGO` e calcula o primeiro vencimento no dia escolhido (o período pago nunca é encurtado). A partir daí o ciclo mensal é cobrado automaticamente
 
 * **Idempotência e Segurança:** Validação direta na SDK da gateway a cada notificação para evitar cobranças duplicadas e garantir a integridade do status.
 * **Acesso Público Restrito:** Endpoint de Webhook liberado no Spring Security exclusivamente para callbacks da provedora de pagamentos.
@@ -206,11 +204,11 @@ Após subir os containers com o comando do Docker, abra o navegador e acesse:
 1. No painel esquerdo do pgAdmin, clique com o botão direito em **Servers** ➔ **Register** ➔ **Server...**
 2. Na aba **General**, defina o nome da conexão como: `AcademiaDB`
 3. Na aba **Connection**, preencha exatamente com estes dados:
-   * **Host name/address:** `postgres` *(nome do serviço configurado no docker)*
-   * **Port:** `5432`
-   * **Maintenance database:** `academia_db`
-   * **Username:** `postgres`
-   * **Password:** `postgres`
+    * **Host name/address:** `postgres` *(nome do serviço configurado no docker)*
+    * **Port:** `5432`
+    * **Maintenance database:** `academia_db`
+    * **Username:** `postgres`
+    * **Password:** `postgres`
 4. Marque a caixinha **Save Password** para não precisar digitar a senha novamente.
 5. Clique em **Save**.
 
@@ -254,7 +252,8 @@ Use o token retornado como `Authorization: Bearer SEU_TOKEN`.
 
 O projeto conta com testes automatizados desenvolvidos com JUnit 5 e Mockito para validação das regras de negócio do sistema, incluindo a cobrança recorrente:
 
-* `PagamentoServiceTest`: criação do Pix, confirmação (primeiro pagamento, renovação, restrição, reativação), idempotência e cancelamento de pendentes
+* `MatriculaServiceTest`: criação (dia de vencimento válido, bloqueio de matrícula em andamento duplicada), troca de plano agendada, cancelamento e reativação
+* `PagamentoServiceTest`: criação do Pix, confirmação (primeiro pagamento com cálculo do primeiro vencimento, renovação, restrição, reativação), idempotência e cancelamento de pendentes
 * `CicloMatriculaServiceTest`: vencimento, limites da carência de 5 dias, bloqueio e inativação
 * `CobrancaRecorrenteJobTest`: ordem das etapas, datas de corte e isolamento de falhas
 

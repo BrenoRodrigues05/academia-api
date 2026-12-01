@@ -38,8 +38,11 @@ Acesso público.
 
 Cria:
 
-* Usuário (ROLE_ALUNO)
+* Usuário (ROLE_ALUNO, inativo até o primeiro pagamento)
 * Aluno
+* Matrícula em `AGUARDANDO_PRIMEIRO_PAGAMENTO`, com o primeiro Pix na resposta
+
+Além dos dados pessoais, o body exige `planoId` e `diaVencimento` (1, 5, 10, 15, 20 ou 25).
 
 ---
 
@@ -157,15 +160,13 @@ GET    /api/matriculas/me
 GET    /api/matriculas/{id}
 POST   /api/matriculas
 PUT    /api/matriculas/{idMatricula}/plano/{idPlano}
-PATCH  /api/matriculas/{id}/dia-vencimento
 POST   /api/matriculas/{id}/cancelamento
 POST   /api/matriculas/{id}/reativacao
 ```
 
 * `GET /api/matriculas/me`: retorna a matrícula do aluno logado. Quando há cobrança pendente, inclui o Pix (`pagamentoId`, `pixCopiaECola`, `qrCodeBase64`).
-* `POST /api/matriculas`: cria a matrícula em `AGUARDANDO_PRIMEIRO_PAGAMENTO` e já retorna o primeiro Pix.
+* `POST /api/matriculas`: cria a matrícula em `AGUARDANDO_PRIMEIRO_PAGAMENTO` e já retorna o primeiro Pix. Body: `{ "planoId": 1, "alunoId": 3, "diaVencimento": 10 }`. O `alunoId` é opcional (se omitido, usa o aluno logado) e o `diaVencimento` é obrigatório (1, 5, 10, 15, 20 ou 25). Retorna erro 400 se o aluno já tiver matrícula em andamento.
 * `PUT .../plano/{idPlano}`: **agenda** a troca de plano para o próximo vencimento (só com a mensalidade em dia).
-* `PATCH .../dia-vencimento`: define o dia de vencimento após o 1º pagamento. Body: `{ "diaVencimento": 10 }`.
 * `POST .../cancelamento`: cancela a assinatura; o acesso continua até o próximo vencimento.
 * `POST .../reativacao`: reativa matrícula `INATIVA` e retorna um novo Pix.
 
