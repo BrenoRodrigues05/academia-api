@@ -4,6 +4,7 @@ import com.academia.academia_api.DTOs.MatriculaCreateDTO;
 import com.academia.academia_api.DTOs.MatriculaResponseDTO;
 import com.academia.academia_api.DTOs.PageResponseDTO;
 import com.academia.academia_api.entity.*;
+import com.academia.academia_api.entity.enums.MatriculaStatusEnum;
 import com.academia.academia_api.entity.enums.StatusPagamentoEnum;
 import com.academia.academia_api.infra.exceptions.BadRequestException;
 import com.academia.academia_api.infra.exceptions.ResourceNotFoundException;
@@ -12,11 +13,16 @@ import com.academia.academia_api.repository.AlunoRepository;
 import com.academia.academia_api.repository.MatriculaRepositoy;
 import com.academia.academia_api.repository.PagamentoRepository;
 import com.academia.academia_api.repository.PlanoRepository;
+import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.util.EnumSet;
+import java.util.Set;
 
 @Service
 public class MatriculaService {
@@ -51,25 +57,22 @@ public class MatriculaService {
         );
     }
 
-    public MatriculaResponseDTO getMeuPlano(){
-        Usuarios usuarios = getUsuarioLogado();
+    public MatriculaResponseDTO getMeuPlano() {
+        Usuarios usuario = getUsuarioLogado();
 
-        Matricula matricula = matriculaRepositoy.findByAlunoUsuarioIdAndAtivaTrue(usuarios.getId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Nenhum plano encontrado atrelado ao aluno."));
+        Matricula matricula = matriculaRepositoy
+                .findFirstByAlunoUsuarioIdOrderByMatriculaDesc(usuario.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Nenhum plano encontrado atrelado ao aluno."));
 
         MatriculaResponseDTO response = matriculaMapper.toResponseDTO(matricula);
 
-        if (!matricula.isAtiva()) {
-            pagamentoRepository.findFirstByMatriculaMatriculaAndStatusOrderByMatriculaDesc(
-                    matricula.getMatricula(),
-                    StatusPagamentoEnum.PENDENTE
-            ).ifPresent(pagamento -> {
-                response.setPagamentoId(getMeuPlano().getPagamentoId());
-                response.setPixCopiaECola(getMeuPlano().getPixCopiaECola());
-                response.setQrCodeBase64(getMeuPlano().getQrCodeBase64());
-            });
-        }
+        pagamentoRepository.findFirstByMatriculaMatriculaAndStatusOrderByDataCriacaoDesc(
+                matricula.getMatricula(), StatusPagamentoEnum.PENDENTE
+        ).ifPresent(p -> {
+            response.setPagamentoId(p.getId());
+            response.setPixCopiaECola(p.getCodigoPix());
+            response.setQrCodeBase64(p.getQrCodeBase64());
+        });
 
         return response;
     }
@@ -85,15 +88,20 @@ public class MatriculaService {
         return matriculaMapper.toResponseDTO(matricula);
     }
 
+    @Transactional
     public MatriculaResponseDTO criarMatricula(MatriculaCreateDTO dto) {
-        Long idPlano = dto.getPlanoId();
 
+        Integer dia = dto.getDiaVencimento();
+        if (dia == null || !DIAS_PERMITIDOS.contains(dia)) {
+            throw new BadRequestException("Dia de vencimento inválido. Opções: " + DIAS_PERMITIDOS);
+        }
+
+        Long idPlano = dto.getPlanoId();
         if (idPlano == null || idPlano <= 0) {
             throw new BadRequestException("O ID do plano deve ser válido e maior que zero.");
         }
 
         Aluno aluno;
-
         if (dto.getAlunoId() != null && dto.getAlunoId() > 0) {
             aluno = alunoRepository.findById(dto.getAlunoId())
                     .orElseThrow(() -> new ResourceNotFoundException("Aluno não encontrado com o ID: " + dto.getAlunoId()));
@@ -103,9 +111,9 @@ public class MatriculaService {
                     .orElseThrow(() -> new ResourceNotFoundException("Aluno não encontrado para o usuário logado."));
         }
 
-        var matriculaAtivaExistente = matriculaRepositoy.findByAlunoIdAndAtiva(aluno.getId(), true);
-        if (matriculaAtivaExistente != null) {
-            throw new BadRequestException("O aluno informado já possui uma matrícula ativa.");
+        if (matriculaRepositoy.existsByAlunoIdAndStatusIn(
+                aluno.getId(), EnumSet.complementOf(EnumSet.of(MatriculaStatusEnum.CANCELADA)))) {
+            throw new BadRequestException("O aluno informado já possui uma matrícula em andamento.");
         }
 
         Plano plano = planoRepository.findById(idPlano)
@@ -114,6 +122,8 @@ public class MatriculaService {
         Matricula novaMatricula = matriculaMapper.toEntity(dto);
         novaMatricula.setAluno(aluno);
         novaMatricula.setPlano(plano);
+        novaMatricula.setDiaVencimento(dia);
+        novaMatricula.setStatus(MatriculaStatusEnum.AGUARDANDO_PRIMEIRO_PAGAMENTO);
         novaMatricula.setAtiva(false);
 
         Matricula salva = matriculaRepositoy.save(novaMatricula);
@@ -128,38 +138,54 @@ public class MatriculaService {
         return response;
     }
 
-    public  MatriculaResponseDTO editarPlanoMatricula(Long idMatricula, Long idPlano){
-        if (idMatricula == null || idMatricula <= 0) {
-            throw new BadRequestException("O ID da matrícula informado é inválido.");
-        }
-
-        Matricula matricula = matriculaRepositoy.findById(idMatricula)
+    @Transactional
+    public MatriculaResponseDTO agendarTrocaPlano(Long idMatricula, Long idPlano) {
+        Matricula m = matriculaRepositoy.findById(idMatricula)
                 .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada com o ID: " + idMatricula));
 
+        if (m.getStatus() != MatriculaStatusEnum.ATIVA_PAGO) {
+            throw new BadRequestException("A troca de plano só é permitida com a mensalidade em dia.");
+        }
         Plano plano = planoRepository.findById(idPlano)
                 .orElseThrow(() -> new ResourceNotFoundException("Plano não encontrado com o ID: " + idPlano));
 
-        matricula.setPlano(plano);
-        matriculaRepositoy.save(matricula);
-
-        return matriculaMapper.toResponseDTO(matricula);
+        m.setPlanoAgendado(plano);
+        return matriculaMapper.toResponseDTO(matriculaRepositoy.save(m));
     }
 
-    public MatriculaResponseDTO alterarStatus(Long idMatricula, boolean novoStatus) {
-        if (idMatricula == null || idMatricula <= 0) {
-            throw new BadRequestException("O ID da matrícula informado é inválido.");
+    @Transactional
+    public MatriculaResponseDTO cancelarAssinatura(Long idMatricula) {
+        Matricula m = matriculaRepositoy.findById(idMatricula)
+                .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada com o ID: " + idMatricula));
+
+        if (m.getStatus() != MatriculaStatusEnum.ATIVA_PAGO) {
+            throw new BadRequestException("Só é possível cancelar com a mensalidade em dia.");
         }
-
-        var buscaMatricula = matriculaRepositoy.findByMatricula(idMatricula, novoStatus);
-        if (buscaMatricula == null || novoStatus == buscaMatricula.isAtiva() ) {
-            throw new ResourceNotFoundException("Matrícula não encontrada ou já possui o status selecionado.");
-        }
-
-        buscaMatricula.setAtiva(novoStatus);
-        Matricula matriculaAtualizada = matriculaRepositoy.save(buscaMatricula);
-
-        return matriculaMapper.toResponseDTO(matriculaAtualizada);
+        m.setPlanoAgendado(null);
+        m.setStatus(MatriculaStatusEnum.ATIVA_CANCELAMENTO_AGENDADO);
+        return matriculaMapper.toResponseDTO(matriculaRepositoy.save(m));
     }
+
+    @Transactional
+    public MatriculaResponseDTO reativar(Long idMatricula) {
+        Matricula m = matriculaRepositoy.findById(idMatricula)
+                .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada com o ID: " + idMatricula));
+
+        if (m.getStatus() != MatriculaStatusEnum.INATIVA) {
+            throw new BadRequestException("Apenas matrículas inativas podem ser reativadas.");
+        }
+        m.setStatus(MatriculaStatusEnum.INATIVA_PENDENTE_PAGAMENTO);
+        matriculaRepositoy.save(m);
+
+        Pagamento p = pagamentoService.criarPagamentoPix(m);
+        MatriculaResponseDTO response = matriculaMapper.toResponseDTO(m);
+        response.setPagamentoId(p.getId());
+        response.setPixCopiaECola(p.getCodigoPix());
+        response.setQrCodeBase64(p.getQrCodeBase64());
+        return response;
+    }
+
+    private static final Set<Integer> DIAS_PERMITIDOS = Set.of(1, 5, 10, 15, 20, 25);
 
     private Usuarios getUsuarioLogado() {
         return (Usuarios) SecurityContextHolder
