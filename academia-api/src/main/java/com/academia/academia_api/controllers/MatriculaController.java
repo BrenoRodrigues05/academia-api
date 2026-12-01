@@ -81,22 +81,6 @@ public class MatriculaController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(
-            summary = "Desativa uma Matricula ativa por Id."
-    )
-    @PatchMapping("/{id}/ativo")
-    public ResponseEntity<MatriculaResponseDTO> alterarStatus(@PathVariable Long id, @RequestParam boolean novoStatus){
-        MatriculaResponseDTO matriculaDesativada = matriculaService.alterarStatus(id, novoStatus);
-        return ResponseEntity.ok(matriculaDesativada);
-    }
-
-    @Operation(summary = "Define o dia de vencimento (obrigatório após o 1º pagamento).")
-    @PatchMapping("/{id}/dia-vencimento")
-    public ResponseEntity<MatriculaResponseDTO> definirDiaVencimento(
-            @PathVariable Long id, @Valid @RequestBody DiaVencimentoDTO dto) {
-        return ResponseEntity.ok(matriculaService.definirDiaVencimento(id, dto.diaVencimento()));
-    }
-
     @Operation(summary = "Cancela a assinatura: mantém o acesso até o próximo vencimento.")
     @PostMapping("/{id}/cancelamento")
     public ResponseEntity<MatriculaResponseDTO> cancelar(@PathVariable Long id) {

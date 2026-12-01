@@ -187,49 +187,6 @@ public class MatriculaService {
 
     private static final Set<Integer> DIAS_PERMITIDOS = Set.of(1, 5, 10, 15, 20, 25);
 
-    @Transactional
-    public MatriculaResponseDTO definirDiaVencimento(Long idMatricula, Integer dia) {
-        if (dia == null || !DIAS_PERMITIDOS.contains(dia)) {
-            throw new BadRequestException("Dia de vencimento inválido. Opções: " + DIAS_PERMITIDOS);
-        }
-
-        Matricula m = matriculaRepositoy.findById(idMatricula)
-                .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada com o ID: " + idMatricula));
-
-        if (m.getStatus() != MatriculaStatusEnum.ATIVA_PAGO) {
-            throw new BadRequestException("O dia de vencimento só pode ser escolhido após o primeiro pagamento.");
-        }
-        if (m.getDiaVencimento() != null) {
-            throw new BadRequestException("O dia de vencimento já foi definido.");
-        }
-
-        LocalDate base = LocalDate.now().plusMonths(m.getPlano().getTipo().meses());
-        LocalDate primeiroVencimento = base.withDayOfMonth(dia);
-        if (primeiroVencimento.isBefore(base)) {
-            primeiroVencimento = primeiroVencimento.plusMonths(1);
-        }
-
-        m.setDiaVencimento(dia);
-        m.setDataVencimento(primeiroVencimento);
-        return matriculaMapper.toResponseDTO(matriculaRepositoy.save(m));
-    }
-
-    public MatriculaResponseDTO alterarStatus(Long idMatricula, boolean novoStatus) {
-        if (idMatricula == null || idMatricula <= 0) {
-            throw new BadRequestException("O ID da matrícula informado é inválido.");
-        }
-
-        var buscaMatricula = matriculaRepositoy.findByMatricula(idMatricula, novoStatus);
-        if (buscaMatricula == null || novoStatus == buscaMatricula.isAtiva() ) {
-            throw new ResourceNotFoundException("Matrícula não encontrada ou já possui o status selecionado.");
-        }
-
-        buscaMatricula.setAtiva(novoStatus);
-        Matricula matriculaAtualizada = matriculaRepositoy.save(buscaMatricula);
-
-        return matriculaMapper.toResponseDTO(matriculaAtualizada);
-    }
-
     private Usuarios getUsuarioLogado() {
         return (Usuarios) SecurityContextHolder
                 .getContext()
