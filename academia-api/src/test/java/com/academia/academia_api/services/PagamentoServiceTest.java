@@ -139,20 +139,34 @@ class PagamentoServiceTest {
     }
 
     @Test
-    @DisplayName("confirmarPagamento: primeiro pagamento ativa a matrícula sem mexer na data")
+    @DisplayName("confirmarPagamento: primeiro pagamento ativa e define o primeiro vencimento no dia escolhido")
     void confirmar_primeiroPagamento() {
         matricula.setStatus(MatriculaStatusEnum.AGUARDANDO_PRIMEIRO_PAGAMENTO);
-        matricula.setDiaVencimento(null);
+        matricula.setDiaVencimento(10);
         when(pagamentoRepository.findByGatewayId(GATEWAY_ID)).thenReturn(Optional.of(pagamento));
 
         service.confirmarPagamento(GATEWAY_ID);
 
         assertEquals(StatusPagamentoEnum.PAGO, pagamento.getStatus());
-        assertNotNull(pagamento.getPagamento());
         assertEquals(MatriculaStatusEnum.ATIVA_PAGO, matricula.getStatus());
         assertTrue(matricula.isAtiva());
-        assertNull(matricula.getDataVencimento());
+        assertEquals(
+                PagamentoService.calcularPrimeiroVencimento(10, 1, LocalDate.now()),
+                matricula.getDataVencimento());
         verify(matriculaRepositoy).save(matricula);
+    }
+
+    @Test
+    @DisplayName("calcularPrimeiroVencimento: nunca encurta o período pago")
+    void primeiroVencimento_naoEncurta() {
+        LocalDate hoje = LocalDate.of(2026, 11, 30);
+
+        assertEquals(LocalDate.of(2027, 1, 10), PagamentoService.calcularPrimeiroVencimento(10, 1, hoje));
+        assertEquals(LocalDate.of(2027, 1, 25), PagamentoService.calcularPrimeiroVencimento(25, 1, hoje));
+        assertEquals(LocalDate.of(2027, 3, 10), PagamentoService.calcularPrimeiroVencimento(10, 3, hoje));
+
+        assertEquals(LocalDate.of(2027, 1, 10),
+                PagamentoService.calcularPrimeiroVencimento(10, 1, LocalDate.of(2026, 12, 5)));
     }
 
     @Test

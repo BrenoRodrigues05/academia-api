@@ -92,8 +92,13 @@ public class PagamentoService {
         int meses = m.getPlano().getTipo().meses();
 
         switch (m.getStatus()) {
-            case AGUARDANDO_PRIMEIRO_PAGAMENTO ->
-                    m.setStatus(MatriculaStatusEnum.ATIVA_PAGO);
+            case AGUARDANDO_PRIMEIRO_PAGAMENTO -> {
+                if (m.getDiaVencimento() != null) {
+                    m.setDataVencimento(
+                            calcularPrimeiroVencimento(m.getDiaVencimento(), meses, LocalDate.now()));
+                }
+                m.setStatus(MatriculaStatusEnum.ATIVA_PAGO);
+            }
 
             case ATIVA_PENDENTE_PAGAMENTO, RESTRICAO_FALTA_PAGAMENTO -> {
                 m.setDataVencimento(m.getDataVencimento().plusMonths(meses));
@@ -123,5 +128,11 @@ public class PagamentoService {
             p.setStatus(StatusPagamentoEnum.CANCELADO);
             pagamentoRepository.save(p);
         });
+    }
+
+    static LocalDate calcularPrimeiroVencimento(int dia, int meses, LocalDate hoje) {
+        LocalDate base = hoje.plusMonths(meses);
+        LocalDate data = base.withDayOfMonth(dia);
+        return data.isBefore(base) ? data.plusMonths(1) : data;
     }
 }

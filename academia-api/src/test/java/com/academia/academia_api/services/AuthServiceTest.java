@@ -71,7 +71,8 @@ class AuthServiceTest {
                     LocalDate.of(2005, 5, 15),
                     "81988716545",
                     SexoEnum.MASCULINO,
-                    1L
+                    1L,
+                    10
             );
         }
 

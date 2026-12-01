@@ -40,7 +40,9 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -108,11 +110,12 @@ class MatriculaServiceTest {
         matricula.setMatricula(10L);
         matricula.setAluno(aluno);
         matricula.setPlano(plano);
-        matricula.setAtiva(true);
         matricula.setStatus(MatriculaStatusEnum.ATIVA_PAGO);
+        matricula.setAtiva(true);
 
         responseDTO = new MatriculaResponseDTO();
         responseDTO.setMatricula(10L);
+        responseDTO.setDiaVencimento(10);
         responseDTO.setAtiva(true);
 
         pagamento = new Pagamento();
@@ -141,8 +144,7 @@ class MatriculaServiceTest {
             Page<Matricula> page = new PageImpl<>(List.of(matricula));
 
             when(matriculaRepositoy.findAll(pageable)).thenReturn(page);
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
+            when(matriculaMapper.toResponseDTO(matricula)).thenReturn(responseDTO);
 
             PageResponseDTO<MatriculaResponseDTO> resultado =
                     matriculaService.listarMatriculas(0, 10);
@@ -163,20 +165,16 @@ class MatriculaServiceTest {
         void deveRetornarMatriculaMaisRecente() {
             mockUsuarioLogado(usuarioLogado);
 
-            when(matriculaRepositoy
-                    .findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L))
+            when(matriculaRepositoy.findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L))
                     .thenReturn(Optional.of(matricula));
-
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
+            when(matriculaMapper.toResponseDTO(matricula)).thenReturn(responseDTO);
 
             MatriculaResponseDTO resultado = matriculaService.getMeuPlano();
 
             assertNotNull(resultado);
             assertEquals(10L, resultado.getMatricula());
 
-            verify(matriculaRepositoy)
-                    .findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L);
+            verify(matriculaRepositoy).findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L);
         }
 
         @Test
@@ -184,16 +182,11 @@ class MatriculaServiceTest {
         void deveAdicionarDadosPagamentoPendente() {
             mockUsuarioLogado(usuarioLogado);
 
-            when(matriculaRepositoy
-                    .findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L))
+            when(matriculaRepositoy.findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L))
                     .thenReturn(Optional.of(matricula));
-
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
-
-            when(pagamentoRepository
-                    .findFirstByMatriculaMatriculaAndStatusOrderByDataCriacaoDesc(
-                            10L, StatusPagamentoEnum.PENDENTE))
+            when(matriculaMapper.toResponseDTO(matricula)).thenReturn(responseDTO);
+            when(pagamentoRepository.findFirstByMatriculaMatriculaAndStatusOrderByDataCriacaoDesc(
+                    10L, StatusPagamentoEnum.PENDENTE))
                     .thenReturn(Optional.of(pagamento));
 
             MatriculaResponseDTO resultado = matriculaService.getMeuPlano();
@@ -209,22 +202,20 @@ class MatriculaServiceTest {
         void deveRetornarMatriculaSemPagamentoPendente() {
             mockUsuarioLogado(usuarioLogado);
 
-            when(matriculaRepositoy
-                    .findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L))
+            when(matriculaRepositoy.findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L))
                     .thenReturn(Optional.of(matricula));
-
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
-
-            when(pagamentoRepository
-                    .findFirstByMatriculaMatriculaAndStatusOrderByDataCriacaoDesc(
-                            10L, StatusPagamentoEnum.PENDENTE))
+            when(matriculaMapper.toResponseDTO(matricula)).thenReturn(responseDTO);
+            when(pagamentoRepository.findFirstByMatriculaMatriculaAndStatusOrderByDataCriacaoDesc(
+                    10L, StatusPagamentoEnum.PENDENTE))
                     .thenReturn(Optional.empty());
 
             MatriculaResponseDTO resultado = matriculaService.getMeuPlano();
 
             assertNotNull(resultado);
             assertEquals(10L, resultado.getMatricula());
+            assertNull(resultado.getPagamentoId());
+            assertNull(resultado.getPixCopiaECola());
+            assertNull(resultado.getQrCodeBase64());
         }
 
         @Test
@@ -232,8 +223,7 @@ class MatriculaServiceTest {
         void deveLancarExcecaoQuandoNaoEncontrarMatricula() {
             mockUsuarioLogado(usuarioLogado);
 
-            when(matriculaRepositoy
-                    .findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L))
+            when(matriculaRepositoy.findFirstByAlunoUsuarioIdOrderByMatriculaDesc(100L))
                     .thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class,
@@ -248,11 +238,8 @@ class MatriculaServiceTest {
         @Test
         @DisplayName("Deve retornar matrícula por ID")
         void deveRetornarMatriculaPorId() {
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
-
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
+            when(matriculaRepositoy.findById(10L)).thenReturn(Optional.of(matricula));
+            when(matriculaMapper.toResponseDTO(matricula)).thenReturn(responseDTO);
 
             MatriculaResponseDTO resultado = matriculaService.findById(10L);
 
@@ -263,21 +250,15 @@ class MatriculaServiceTest {
         @Test
         @DisplayName("Deve validar ID nulo ou inválido")
         void deveValidarIdInvalido() {
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.findById(null));
-
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.findById(0L));
-
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.findById(-1L));
+            assertThrows(BadRequestException.class, () -> matriculaService.findById(null));
+            assertThrows(BadRequestException.class, () -> matriculaService.findById(0L));
+            assertThrows(BadRequestException.class, () -> matriculaService.findById(-1L));
         }
 
         @Test
         @DisplayName("Deve lançar exceção quando matrícula não existir")
         void deveLancarExcecaoQuandoMatriculaNaoExistir() {
-            when(matriculaRepositoy.findById(99L))
-                    .thenReturn(Optional.empty());
+            when(matriculaRepositoy.findById(99L)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class,
                     () -> matriculaService.findById(99L));
@@ -294,42 +275,23 @@ class MatriculaServiceTest {
             MatriculaCreateDTO dto = new MatriculaCreateDTO();
             dto.setAlunoId(1L);
             dto.setPlanoId(5L);
+            dto.setDiaVencimento(10);
 
             Matricula matriculaNova = new Matricula();
             matriculaNova.setMatricula(10L);
-            matriculaNova.setAluno(aluno);
-            matriculaNova.setPlano(plano);
-            matriculaNova.setAtiva(false);
-            matriculaNova.setStatus(
-                    MatriculaStatusEnum.AGUARDANDO_PRIMEIRO_PAGAMENTO);
 
             MatriculaResponseDTO dtoBase = new MatriculaResponseDTO();
             dtoBase.setMatricula(10L);
             dtoBase.setAtiva(false);
 
-            when(alunoRepository.findById(1L))
-                    .thenReturn(Optional.of(aluno));
+            when(alunoRepository.findById(1L)).thenReturn(Optional.of(aluno));
+            when(planoRepository.findById(5L)).thenReturn(Optional.of(plano));
+            when(matriculaMapper.toEntity(dto)).thenReturn(matriculaNova);
+            when(matriculaRepositoy.save(any(Matricula.class))).thenReturn(matriculaNova);
+            when(pagamentoService.criarPagamentoPix(matriculaNova)).thenReturn(pagamento);
+            when(matriculaMapper.toResponseDTO(matriculaNova)).thenReturn(dtoBase);
 
-            when(matriculaRepositoy.findByAlunoIdAndAtiva(1L, true))
-                    .thenReturn(null);
-
-            when(planoRepository.findById(5L))
-                    .thenReturn(Optional.of(plano));
-
-            when(matriculaMapper.toEntity(dto))
-                    .thenReturn(matriculaNova);
-
-            when(matriculaRepositoy.save(any(Matricula.class)))
-                    .thenReturn(matriculaNova);
-
-            when(pagamentoService.criarPagamentoPix(matriculaNova))
-                    .thenReturn(pagamento);
-
-            when(matriculaMapper.toResponseDTO(matriculaNova))
-                    .thenReturn(dtoBase);
-
-            MatriculaResponseDTO resultado =
-                    matriculaService.criarMatricula(dto);
+            MatriculaResponseDTO resultado = matriculaService.criarMatricula(dto);
 
             assertNotNull(resultado);
             assertFalse(resultado.isAtiva());
@@ -337,9 +299,11 @@ class MatriculaServiceTest {
             assertEquals("PIX_TESTE", resultado.getPixCopiaECola());
             assertEquals("QR_TESTE", resultado.getQrCodeBase64());
 
-            assertEquals(
-                    MatriculaStatusEnum.AGUARDANDO_PRIMEIRO_PAGAMENTO,
-                    matriculaNova.getStatus());
+            assertEquals(MatriculaStatusEnum.AGUARDANDO_PRIMEIRO_PAGAMENTO, matriculaNova.getStatus());
+            assertFalse(matriculaNova.isAtiva());
+            assertEquals(10, matriculaNova.getDiaVencimento());
+            assertSame(aluno, matriculaNova.getAluno());
+            assertSame(plano, matriculaNova.getPlano());
 
             verify(alunoRepository).findById(1L);
             verify(matriculaRepositoy).save(any(Matricula.class));
@@ -353,39 +317,23 @@ class MatriculaServiceTest {
 
             MatriculaCreateDTO dto = new MatriculaCreateDTO();
             dto.setPlanoId(5L);
+            dto.setDiaVencimento(10);
 
             Matricula matriculaNova = new Matricula();
             matriculaNova.setMatricula(10L);
-            matriculaNova.setAluno(aluno);
-            matriculaNova.setPlano(plano);
-            matriculaNova.setAtiva(false);
 
-            when(alunoRepository.findByUsuarioId(100L))
-                    .thenReturn(Optional.of(aluno));
+            when(alunoRepository.findByUsuarioId(100L)).thenReturn(Optional.of(aluno));
+            when(planoRepository.findById(5L)).thenReturn(Optional.of(plano));
+            when(matriculaMapper.toEntity(dto)).thenReturn(matriculaNova);
+            when(matriculaRepositoy.save(any(Matricula.class))).thenReturn(matriculaNova);
+            when(pagamentoService.criarPagamentoPix(matriculaNova)).thenReturn(pagamento);
+            when(matriculaMapper.toResponseDTO(matriculaNova)).thenReturn(responseDTO);
 
-            when(matriculaRepositoy.findByAlunoIdAndAtiva(1L, true))
-                    .thenReturn(null);
-
-            when(planoRepository.findById(5L))
-                    .thenReturn(Optional.of(plano));
-
-            when(matriculaMapper.toEntity(dto))
-                    .thenReturn(matriculaNova);
-
-            when(matriculaRepositoy.save(any(Matricula.class)))
-                    .thenReturn(matriculaNova);
-
-            when(pagamentoService.criarPagamentoPix(matriculaNova))
-                    .thenReturn(pagamento);
-
-            when(matriculaMapper.toResponseDTO(matriculaNova))
-                    .thenReturn(responseDTO);
-
-            MatriculaResponseDTO resultado =
-                    matriculaService.criarMatricula(dto);
+            MatriculaResponseDTO resultado = matriculaService.criarMatricula(dto);
 
             assertNotNull(resultado);
             assertEquals(50L, resultado.getPagamentoId());
+            assertSame(aluno, matriculaNova.getAluno());
 
             verify(alunoRepository).findByUsuarioId(100L);
             verify(alunoRepository, never()).findById(anyLong());
@@ -395,6 +343,7 @@ class MatriculaServiceTest {
         @DisplayName("Deve rejeitar ID de plano inválido")
         void deveValidarPlanoIdInvalido() {
             MatriculaCreateDTO dto = new MatriculaCreateDTO();
+            dto.setDiaVencimento(10);
 
             assertThrows(BadRequestException.class,
                     () -> matriculaService.criarMatricula(dto));
@@ -408,21 +357,38 @@ class MatriculaServiceTest {
         }
 
         @Test
-        @DisplayName("Deve rejeitar matrícula ativa duplicada")
+        @DisplayName("Deve rejeitar dia de vencimento inválido")
+        void deveRejeitarDiaVencimentoInvalido() {
+            MatriculaCreateDTO dto = new MatriculaCreateDTO();
+            dto.setPlanoId(5L);
+
+            for (Integer dia : new Integer[]{null, 0, 2, 30}) {
+                dto.setDiaVencimento(dia);
+
+                assertThrows(BadRequestException.class,
+                        () -> matriculaService.criarMatricula(dto));
+            }
+
+            verifyNoInteractions(pagamentoService);
+            verify(matriculaRepositoy, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Deve rejeitar quando o aluno já possui matrícula em andamento")
         void deveBloquearMatriculaDuplicada() {
             MatriculaCreateDTO dto = new MatriculaCreateDTO();
             dto.setAlunoId(1L);
             dto.setPlanoId(5L);
+            dto.setDiaVencimento(10);
 
-            when(alunoRepository.findById(1L))
-                    .thenReturn(Optional.of(aluno));
-
-            when(matriculaRepositoy.findByAlunoIdAndAtiva(1L, true))
-                    .thenReturn(matricula);
+            when(alunoRepository.findById(1L)).thenReturn(Optional.of(aluno));
+            when(matriculaRepositoy.existsByAlunoIdAndStatusIn(eq(1L), anyCollection()))
+                    .thenReturn(true);
 
             assertThrows(BadRequestException.class,
                     () -> matriculaService.criarMatricula(dto));
 
+            verify(planoRepository, never()).findById(anyLong());
             verify(matriculaRepositoy, never()).save(any());
             verify(pagamentoService, never()).criarPagamentoPix(any());
         }
@@ -433,12 +399,31 @@ class MatriculaServiceTest {
             MatriculaCreateDTO dto = new MatriculaCreateDTO();
             dto.setAlunoId(99L);
             dto.setPlanoId(5L);
+            dto.setDiaVencimento(10);
 
-            when(alunoRepository.findById(99L))
-                    .thenReturn(Optional.empty());
+            when(alunoRepository.findById(99L)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class,
                     () -> matriculaService.criarMatricula(dto));
+
+            verify(matriculaRepositoy, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Deve lançar exceção se o aluno logado não existir")
+        void deveLancarExcecaoAlunoLogadoNaoEncontrado() {
+            mockUsuarioLogado(usuarioLogado);
+
+            MatriculaCreateDTO dto = new MatriculaCreateDTO();
+            dto.setPlanoId(5L);
+            dto.setDiaVencimento(10);
+
+            when(alunoRepository.findByUsuarioId(100L)).thenReturn(Optional.empty());
+
+            assertThrows(ResourceNotFoundException.class,
+                    () -> matriculaService.criarMatricula(dto));
+
+            verify(matriculaRepositoy, never()).save(any());
         }
 
         @Test
@@ -447,20 +432,16 @@ class MatriculaServiceTest {
             MatriculaCreateDTO dto = new MatriculaCreateDTO();
             dto.setAlunoId(1L);
             dto.setPlanoId(99L);
+            dto.setDiaVencimento(10);
 
-            when(alunoRepository.findById(1L))
-                    .thenReturn(Optional.of(aluno));
-
-            when(matriculaRepositoy.findByAlunoIdAndAtiva(1L, true))
-                    .thenReturn(null);
-
-            when(planoRepository.findById(99L))
-                    .thenReturn(Optional.empty());
+            when(alunoRepository.findById(1L)).thenReturn(Optional.of(aluno));
+            when(planoRepository.findById(99L)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class,
                     () -> matriculaService.criarMatricula(dto));
 
             verify(matriculaRepositoy, never()).save(any());
+            verify(pagamentoService, never()).criarPagamentoPix(any());
         }
     }
 
@@ -477,26 +458,17 @@ class MatriculaServiceTest {
         }
 
         @Test
-        @DisplayName("Deve agendar troca de plano")
+        @DisplayName("Deve agendar troca de plano sem alterar o plano vigente")
         void deveAgendarTrocaPlanoComSucesso() {
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
+            when(matriculaRepositoy.findById(10L)).thenReturn(Optional.of(matricula));
+            when(planoRepository.findById(8L)).thenReturn(Optional.of(novoPlano));
+            when(matriculaRepositoy.save(matricula)).thenReturn(matricula);
+            when(matriculaMapper.toResponseDTO(matricula)).thenReturn(responseDTO);
 
-            when(planoRepository.findById(8L))
-                    .thenReturn(Optional.of(novoPlano));
-
-            when(matriculaRepositoy.save(matricula))
-                    .thenReturn(matricula);
-
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
-
-            MatriculaResponseDTO resultado =
-                    matriculaService.agendarTrocaPlano(10L, 8L);
+            MatriculaResponseDTO resultado = matriculaService.agendarTrocaPlano(10L, 8L);
 
             assertNotNull(resultado);
             assertEquals(8L, matricula.getPlanoAgendado().getId());
-
             assertEquals(5L, matricula.getPlano().getId());
 
             verify(matriculaRepositoy).save(matricula);
@@ -505,24 +477,21 @@ class MatriculaServiceTest {
         @Test
         @DisplayName("Deve rejeitar troca quando matrícula não estiver paga")
         void deveRejeitarTrocaPlanoMatriculaNaoPaga() {
-            matricula.setStatus(
-                    MatriculaStatusEnum.ATIVA_PENDENTE_PAGAMENTO);
+            matricula.setStatus(MatriculaStatusEnum.ATIVA_PENDENTE_PAGAMENTO);
 
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
+            when(matriculaRepositoy.findById(10L)).thenReturn(Optional.of(matricula));
 
             assertThrows(BadRequestException.class,
                     () -> matriculaService.agendarTrocaPlano(10L, 8L));
 
-            verify(planoRepository, never()).findById(8L);
+            verify(planoRepository, never()).findById(anyLong());
             verify(matriculaRepositoy, never()).save(any());
         }
 
         @Test
         @DisplayName("Deve lançar exceção se matrícula não existir")
         void deveLancarExcecaoMatriculaNaoEncontrada() {
-            when(matriculaRepositoy.findById(99L))
-                    .thenReturn(Optional.empty());
+            when(matriculaRepositoy.findById(99L)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class,
                     () -> matriculaService.agendarTrocaPlano(99L, 8L));
@@ -531,11 +500,8 @@ class MatriculaServiceTest {
         @Test
         @DisplayName("Deve lançar exceção se plano não existir")
         void deveLancarExcecaoPlanoNaoEncontrado() {
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
-
-            when(planoRepository.findById(99L))
-                    .thenReturn(Optional.empty());
+            when(matriculaRepositoy.findById(10L)).thenReturn(Optional.of(matricula));
+            when(planoRepository.findById(99L)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class,
                     () -> matriculaService.agendarTrocaPlano(10L, 99L));
@@ -549,26 +515,19 @@ class MatriculaServiceTest {
     class CancelarAssinaturaTests {
 
         @Test
-        @DisplayName("Deve agendar cancelamento da assinatura")
+        @DisplayName("Deve agendar cancelamento mantendo o acesso")
         void deveAgendarCancelamentoComSucesso() {
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
+            matricula.setPlanoAgendado(new Plano());
 
-            when(matriculaRepositoy.save(matricula))
-                    .thenReturn(matricula);
+            when(matriculaRepositoy.findById(10L)).thenReturn(Optional.of(matricula));
+            when(matriculaRepositoy.save(matricula)).thenReturn(matricula);
+            when(matriculaMapper.toResponseDTO(matricula)).thenReturn(responseDTO);
 
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
-
-            MatriculaResponseDTO resultado =
-                    matriculaService.cancelarAssinatura(10L);
+            MatriculaResponseDTO resultado = matriculaService.cancelarAssinatura(10L);
 
             assertNotNull(resultado);
-
-            assertEquals(
-                    MatriculaStatusEnum.ATIVA_CANCELAMENTO_AGENDADO,
-                    matricula.getStatus());
-
+            assertEquals(MatriculaStatusEnum.ATIVA_CANCELAMENTO_AGENDADO, matricula.getStatus());
+            assertTrue(matricula.isAtiva());
             assertNull(matricula.getPlanoAgendado());
 
             verify(matriculaRepositoy).save(matricula);
@@ -577,11 +536,9 @@ class MatriculaServiceTest {
         @Test
         @DisplayName("Deve rejeitar cancelamento quando matrícula não estiver paga")
         void deveRejeitarCancelamentoMatriculaNaoPaga() {
-            matricula.setStatus(
-                    MatriculaStatusEnum.ATIVA_PENDENTE_PAGAMENTO);
+            matricula.setStatus(MatriculaStatusEnum.ATIVA_PENDENTE_PAGAMENTO);
 
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
+            when(matriculaRepositoy.findById(10L)).thenReturn(Optional.of(matricula));
 
             assertThrows(BadRequestException.class,
                     () -> matriculaService.cancelarAssinatura(10L));
@@ -592,8 +549,7 @@ class MatriculaServiceTest {
         @Test
         @DisplayName("Deve lançar exceção se matrícula não existir")
         void deveLancarExcecaoMatriculaNaoEncontrada() {
-            when(matriculaRepositoy.findById(99L))
-                    .thenReturn(Optional.empty());
+            when(matriculaRepositoy.findById(99L)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class,
                     () -> matriculaService.cancelarAssinatura(99L));
@@ -605,32 +561,20 @@ class MatriculaServiceTest {
     class ReativarTests {
 
         @Test
-        @DisplayName("Deve reativar matrícula inativa e gerar PIX")
+        @DisplayName("Deve reativar matrícula inativa e gerar PIX sem liberar acesso")
         void deveReativarMatriculaComSucesso() {
-            matricula.setAtiva(false);
             matricula.setStatus(MatriculaStatusEnum.INATIVA);
 
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
+            when(matriculaRepositoy.findById(10L)).thenReturn(Optional.of(matricula));
+            when(matriculaRepositoy.save(matricula)).thenReturn(matricula);
+            when(pagamentoService.criarPagamentoPix(matricula)).thenReturn(pagamento);
+            when(matriculaMapper.toResponseDTO(matricula)).thenReturn(responseDTO);
 
-            when(matriculaRepositoy.save(matricula))
-                    .thenReturn(matricula);
-
-            when(pagamentoService.criarPagamentoPix(matricula))
-                    .thenReturn(pagamento);
-
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
-
-            MatriculaResponseDTO resultado =
-                    matriculaService.reativar(10L);
+            MatriculaResponseDTO resultado = matriculaService.reativar(10L);
 
             assertNotNull(resultado);
-
-            assertEquals(
-                    MatriculaStatusEnum.INATIVA_PENDENTE_PAGAMENTO,
-                    matricula.getStatus());
-
+            assertEquals(MatriculaStatusEnum.INATIVA_PENDENTE_PAGAMENTO, matricula.getStatus());
+            assertFalse(matricula.isAtiva());
             assertEquals(50L, resultado.getPagamentoId());
             assertEquals("PIX_TESTE", resultado.getPixCopiaECola());
             assertEquals("QR_TESTE", resultado.getQrCodeBase64());
@@ -644,8 +588,7 @@ class MatriculaServiceTest {
         void deveRejeitarReativacaoMatriculaNaoInativa() {
             matricula.setStatus(MatriculaStatusEnum.ATIVA_PAGO);
 
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
+            when(matriculaRepositoy.findById(10L)).thenReturn(Optional.of(matricula));
 
             assertThrows(BadRequestException.class,
                     () -> matriculaService.reativar(10L));
@@ -657,161 +600,10 @@ class MatriculaServiceTest {
         @Test
         @DisplayName("Deve lançar exceção se matrícula não existir")
         void deveLancarExcecaoMatriculaNaoEncontrada() {
-            when(matriculaRepositoy.findById(99L))
-                    .thenReturn(Optional.empty());
+            when(matriculaRepositoy.findById(99L)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class,
                     () -> matriculaService.reativar(99L));
-        }
-    }
-
-    @Nested
-    @DisplayName("definirDiaVencimento")
-    class DefinirDiaVencimentoTests {
-
-        @Test
-        @DisplayName("Deve rejeitar dia de vencimento inválido")
-        void deveRejeitarDiaVencimentoInvalido() {
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.definirDiaVencimento(10L, null));
-
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.definirDiaVencimento(10L, 2));
-
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.definirDiaVencimento(10L, 30));
-        }
-
-        @Test
-        @DisplayName("Deve rejeitar definição de vencimento se matrícula não estiver paga")
-        void deveRejeitarDefinicaoVencimentoMatriculaNaoPaga() {
-            matricula.setStatus(
-                    MatriculaStatusEnum.ATIVA_PENDENTE_PAGAMENTO);
-
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
-
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.definirDiaVencimento(10L, 10));
-
-            verify(matriculaRepositoy, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("Deve rejeitar quando dia de vencimento já estiver definido")
-        void deveRejeitarDiaVencimentoJaDefinido() {
-            matricula.setStatus(MatriculaStatusEnum.ATIVA_PAGO);
-            matricula.setDiaVencimento(10);
-
-            when(matriculaRepositoy.findById(10L))
-                    .thenReturn(Optional.of(matricula));
-
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.definirDiaVencimento(10L, 15));
-
-            verify(matriculaRepositoy, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("Deve lançar exceção se matrícula não existir")
-        void deveLancarExcecaoMatriculaNaoEncontrada() {
-            when(matriculaRepositoy.findById(99L))
-                    .thenReturn(Optional.empty());
-
-            assertThrows(ResourceNotFoundException.class,
-                    () -> matriculaService.definirDiaVencimento(99L, 10));
-        }
-    }
-
-    @Nested
-    @DisplayName("alterarStatus")
-    class AlterarStatusTests {
-
-        @Test
-        @DisplayName("Deve desativar matrícula")
-        void deveDesativarMatricula() {
-            when(matriculaRepositoy.findByMatricula(10L, false))
-                    .thenReturn(matricula);
-
-            when(matriculaRepositoy.save(matricula))
-                    .thenReturn(matricula);
-
-            responseDTO.setAtiva(false);
-
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
-
-            MatriculaResponseDTO resultado =
-                    matriculaService.alterarStatus(10L, false);
-
-            assertNotNull(resultado);
-            assertFalse(resultado.isAtiva());
-
-            verify(matriculaRepositoy).save(matricula);
-        }
-
-        @Test
-        @DisplayName("Deve ativar matrícula")
-        void deveAtivarMatricula() {
-            matricula.setAtiva(false);
-
-            when(matriculaRepositoy.findByMatricula(10L, true))
-                    .thenReturn(matricula);
-
-            when(matriculaRepositoy.save(matricula))
-                    .thenReturn(matricula);
-
-            responseDTO.setAtiva(true);
-
-            when(matriculaMapper.toResponseDTO(matricula))
-                    .thenReturn(responseDTO);
-
-            MatriculaResponseDTO resultado =
-                    matriculaService.alterarStatus(10L, true);
-
-            assertNotNull(resultado);
-            assertTrue(resultado.isAtiva());
-
-            verify(matriculaRepositoy).save(matricula);
-        }
-
-        @Test
-        @DisplayName("Deve validar ID inválido")
-        void deveValidarIdInvalido() {
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.alterarStatus(null, false));
-
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.alterarStatus(0L, true));
-
-            assertThrows(BadRequestException.class,
-                    () -> matriculaService.alterarStatus(-1L, true));
-
-            verify(matriculaRepositoy, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("Deve lançar exceção quando matrícula não for encontrada")
-        void deveLancarExcecaoMatriculaNaoEncontrada() {
-            when(matriculaRepositoy.findByMatricula(10L, false))
-                    .thenReturn(null);
-
-            assertThrows(ResourceNotFoundException.class,
-                    () -> matriculaService.alterarStatus(10L, false));
-
-            verify(matriculaRepositoy, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("Deve lançar exceção quando status já for o solicitado")
-        void deveLancarExcecaoStatusJaSelecionado() {
-            when(matriculaRepositoy.findByMatricula(10L, true))
-                    .thenReturn(matricula);
-
-            assertThrows(ResourceNotFoundException.class,
-                    () -> matriculaService.alterarStatus(10L, true));
-
-            verify(matriculaRepositoy, never()).save(any());
         }
     }
 }

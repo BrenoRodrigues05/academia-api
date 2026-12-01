@@ -21,6 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.Set;
 
 @Service
@@ -87,15 +88,20 @@ public class MatriculaService {
         return matriculaMapper.toResponseDTO(matricula);
     }
 
+    @Transactional
     public MatriculaResponseDTO criarMatricula(MatriculaCreateDTO dto) {
-        Long idPlano = dto.getPlanoId();
 
+        Integer dia = dto.getDiaVencimento();
+        if (dia == null || !DIAS_PERMITIDOS.contains(dia)) {
+            throw new BadRequestException("Dia de vencimento inválido. Opções: " + DIAS_PERMITIDOS);
+        }
+
+        Long idPlano = dto.getPlanoId();
         if (idPlano == null || idPlano <= 0) {
             throw new BadRequestException("O ID do plano deve ser válido e maior que zero.");
         }
 
         Aluno aluno;
-
         if (dto.getAlunoId() != null && dto.getAlunoId() > 0) {
             aluno = alunoRepository.findById(dto.getAlunoId())
                     .orElseThrow(() -> new ResourceNotFoundException("Aluno não encontrado com o ID: " + dto.getAlunoId()));
@@ -105,9 +111,9 @@ public class MatriculaService {
                     .orElseThrow(() -> new ResourceNotFoundException("Aluno não encontrado para o usuário logado."));
         }
 
-        var matriculaAtivaExistente = matriculaRepositoy.findByAlunoIdAndAtiva(aluno.getId(), true);
-        if (matriculaAtivaExistente != null) {
-            throw new BadRequestException("O aluno informado já possui uma matrícula ativa.");
+        if (matriculaRepositoy.existsByAlunoIdAndStatusIn(
+                aluno.getId(), EnumSet.complementOf(EnumSet.of(MatriculaStatusEnum.CANCELADA)))) {
+            throw new BadRequestException("O aluno informado já possui uma matrícula em andamento.");
         }
 
         Plano plano = planoRepository.findById(idPlano)
@@ -116,8 +122,9 @@ public class MatriculaService {
         Matricula novaMatricula = matriculaMapper.toEntity(dto);
         novaMatricula.setAluno(aluno);
         novaMatricula.setPlano(plano);
-        novaMatricula.setAtiva(false);
+        novaMatricula.setDiaVencimento(dia);
         novaMatricula.setStatus(MatriculaStatusEnum.AGUARDANDO_PRIMEIRO_PAGAMENTO);
+        novaMatricula.setAtiva(false);
 
         Matricula salva = matriculaRepositoy.save(novaMatricula);
 
