@@ -19,8 +19,8 @@ public class MatriculaCreateDTO {
     private Long alunoId;
 
     @Schema(
-            description = "Define se a matrícula deve iniciar ativa ou inativa",
-            example = "true"
+            description = "Define o dia de vencimento (escolhida pelo aluno)",
+            example = "12"
     )
-    private Boolean ativa;
+    private Integer  diaVencimento;
 }

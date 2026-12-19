@@ -66,7 +66,7 @@ public class AuthService {
         MatriculaCreateDTO matriculaCreateDTO = new MatriculaCreateDTO();
         matriculaCreateDTO.setAlunoId(aluno.getId());
         matriculaCreateDTO.setPlanoId(dto.planoId());
-        matriculaCreateDTO.setAtiva(false);
+        matriculaCreateDTO.setDiaVencimento(dto.diaVencimento());
 
         return matriculaService.criarMatricula(matriculaCreateDTO);
     }

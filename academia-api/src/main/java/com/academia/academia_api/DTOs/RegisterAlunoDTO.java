@@ -64,6 +64,9 @@ public record RegisterAlunoDTO(
                 example = "1"
         )
         @NotNull
-        Long planoId
+        Long planoId,
+
+        @NotNull(message = "O dia de vencimento é obrigatório.")
+        Integer diaVencimento
 ) {
 }
